@@ -1,4 +1,5 @@
 import logging
+import math
 from typing import Any, Dict, List, Tuple
 
 from routing.models import FuelStation
@@ -174,7 +175,7 @@ def optimize_fuel_stops(
         else:
             gallons_needed = max(0.0, TANK_CAPACITY_GALLONS - fuel_before)
 
-        gallons_purchased = round(gallons_needed, 2)
+        gallons_purchased = math.ceil(gallons_needed * 100) / 100.0
         fuel_after = round(fuel_before + gallons_purchased, 2)
         refuel_cost = round(gallons_purchased * chosen['price_per_gallon'], 2)
 
