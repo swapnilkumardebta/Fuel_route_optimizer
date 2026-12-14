@@ -1,0 +1,78 @@
+{
+  "info": {
+    "name": "USA Fuel Route Optimizer API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Optimize Route - Long Trip (NYC to Chicago)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York, NY\",\n  \"destination\": \"Chicago, IL\"\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:8000/api/v1/optimize-route/",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "8000",
+          "path": ["api", "v1", "optimize-route", ""]
+        }
+      }
+    },
+    {
+      "name": "Optimize Route - Short Trip (NYC to Boston)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York, NY\",\n  \"destination\": \"Boston, MA\"\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:8000/api/v1/optimize-route/",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "8000",
+          "path": ["api", "v1", "optimize-route", ""]
+        }
+      }
+    },
+    {
+      "name": "Optimize Route - Validation Error (Same Location)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"New York, NY\",\n  \"destination\": \"New York, NY\"\n}"
+        },
+        "url": {
+          "raw": "http://127.0.0.1:8000/api/v1/optimize-route/",
+          "protocol": "http",
+          "host": ["127", "0", "0", "1"],
+          "port": "8000",
+          "path": ["api", "v1", "optimize-route", ""]
+        }
+      }
+    }
+  ]
+}
+

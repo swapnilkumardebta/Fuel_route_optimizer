@@ -5,6 +5,7 @@ from routing.models import FuelStation
 from routing.services.cost_calculator import (
     MAX_RANGE_MILES,
     MPG,
+    TANK_CAPACITY_GALLONS,
     compute_cost_summary,
     haversine_miles,
 )
@@ -111,33 +112,37 @@ def optimize_fuel_stops(
     corridor_miles: float = 25.0,
 ) -> Dict[str, Any]:
     """
-    Select cost-effective fuel stops along the route while never exceeding
-    the 500-mile maximum range between refuelling stops.
-
-    Assumptions:
-    - Vehicle starts with a full tank (500-mile range / 50 gallons at 10 MPG).
-    - At each stop, the vehicle refuels to full (or only what is needed to reach
-      the destination if within 500 miles).
+    Optimal Gas-Station Refueling Algorithm (minimum-cost with 500-mile range):
+    - Vehicle starts at mile 0 with a full 50-gallon tank (500-mile range at 10 MPG).
+    - At each step, if the destination is reachable with remaining fuel, no stop is needed.
+    - Otherwise, we look ahead within the next 500 miles:
+      * If there is a cheaper station reachable before running out, we only buy enough
+        fuel to reach that cheaper station.
+      * If no cheaper station is within 500 miles, we fill the tank to 50 gallons (or
+        just enough to reach the destination if within 500 miles).
     """
+    coordinates = geometry.get('coordinates', [])
+    milestones = _build_route_milestones(coordinates)
+    if not milestones and total_distance_miles > MAX_RANGE_MILES:
+        raise OptimizationError('Route geometry contains no coordinates.')
+
+    sampled = _sample_milestones(milestones, step_miles=10.0) if milestones else []
+    stations = _find_corridor_stations(sampled, corridor_miles=corridor_miles) if sampled else []
+
     if total_distance_miles <= MAX_RANGE_MILES:
         return {
             'fuel_stops': [],
+            'corridor_stations': stations,
             **compute_cost_summary([], total_distance_miles),
         }
 
-    coordinates = geometry.get('coordinates', [])
-    milestones = _build_route_milestones(coordinates)
-    if not milestones:
-        raise OptimizationError('Route geometry contains no coordinates.')
-
-    sampled = _sample_milestones(milestones, step_miles=10.0)
-    stations = _find_corridor_stations(sampled, corridor_miles=corridor_miles)
-
     selected_stops: List[Dict[str, Any]] = []
     current_mile = 0.0
+    fuel_in_tank = TANK_CAPACITY_GALLONS  # starts full (50 gal = 500 miles)
 
-    while current_mile + MAX_RANGE_MILES < total_distance_miles:
-        max_reach = current_mile + MAX_RANGE_MILES
+    # First, pick the best first stop within initial 500-mile range
+    while current_mile + (fuel_in_tank * MPG) < total_distance_miles:
+        max_reach = current_mile + (fuel_in_tank * MPG)
         reachable = [
             s for s in stations
             if current_mile < s['route_mile'] <= max_reach
@@ -147,10 +152,30 @@ def optimize_fuel_stops(
                 f'No fuel stations found within {MAX_RANGE_MILES} miles after mile {current_mile:.1f}.'
             )
 
-        # Pick the cheapest reachable station; tie-break by farthest along route
+        # Pick the cheapest reachable station (tie-break by farthest along route)
         chosen = min(reachable, key=lambda s: (s['price_per_gallon'], -s['route_mile']))
-        distance_since_last = round(chosen['route_mile'] - current_mile, 2)
-        gallons_purchased = round(distance_since_last / MPG, 2)
+        leg_miles = round(chosen['route_mile'] - current_mile, 2)
+        fuel_used = leg_miles / MPG
+        fuel_before = round(fuel_in_tank - fuel_used, 2)
+
+        # Look ahead from `chosen` up to 500 miles for any cheaper station
+        lookahead_end = chosen['route_mile'] + MAX_RANGE_MILES
+        cheaper_ahead = [
+            s for s in stations
+            if chosen['route_mile'] < s['route_mile'] <= lookahead_end
+            and s['price_per_gallon'] < chosen['price_per_gallon']
+        ]
+
+        if cheaper_ahead:
+            target_mile = cheaper_ahead[0]['route_mile']
+            gallons_needed = max(0.0, (target_mile - chosen['route_mile']) / MPG - fuel_before)
+        elif chosen['route_mile'] + MAX_RANGE_MILES >= total_distance_miles:
+            gallons_needed = max(0.0, (total_distance_miles - chosen['route_mile']) / MPG - fuel_before)
+        else:
+            gallons_needed = max(0.0, TANK_CAPACITY_GALLONS - fuel_before)
+
+        gallons_purchased = round(gallons_needed, 2)
+        fuel_after = round(fuel_before + gallons_purchased, 2)
         refuel_cost = round(gallons_purchased * chosen['price_per_gallon'], 2)
 
         selected_stops.append({
@@ -163,16 +188,19 @@ def optimize_fuel_stops(
             'latitude': chosen['latitude'],
             'longitude': chosen['longitude'],
             'distance_from_start_miles': chosen['route_mile'],
-            'distance_from_previous_stop_miles': distance_since_last,
+            'distance_from_previous_stop_miles': leg_miles,
+            'fuel_remaining_before_gallons': fuel_before,
             'gallons_purchased': gallons_purchased,
+            'fuel_remaining_after_gallons': fuel_after,
             'refuel_cost_usd': refuel_cost,
         })
 
         current_mile = chosen['route_mile']
+        fuel_in_tank = fuel_after
 
     cost_summary = compute_cost_summary(selected_stops, total_distance_miles)
     return {
         'fuel_stops': selected_stops,
+        'corridor_stations': stations,
         **cost_summary,
     }
-

@@ -22,12 +22,27 @@ def compute_cost_summary(
     total_distance_miles: float,
 ) -> Dict[str, Any]:
     """
-    Compute total gallons consumed and total estimated fuel cost across all stops.
+    Compute transparent fuel consumption and expenditure breakdown.
+
+    Assumptions:
+    - Vehicle starts with a full 50-gallon tank (500-mile range at 10 MPG).
+    - Total gallons consumed = total_distance_miles / 10 MPG.
+    - Additional fuel purchased is the sum of gallons bought at recommended stops.
     """
     total_gallons = round(total_distance_miles / MPG, 2)
-    total_cost = round(sum(stop['refuel_cost_usd'] for stop in stops), 2)
+    additional_gallons = round(sum(stop['gallons_purchased'] for stop in stops), 2)
+    additional_cost = round(sum(stop['refuel_cost_usd'] for stop in stops), 2)
+
     return {
         'total_gallons_consumed': total_gallons,
-        'total_estimated_fuel_cost_usd': total_cost,
+        'additional_gallons_purchased': additional_gallons,
+        'total_estimated_fuel_cost_usd': additional_cost,
+        'cost_breakdown': {
+            'initial_tank_gallons': TANK_CAPACITY_GALLONS,
+            'initial_tank_assumption': 'Vehicle starts with a full 50-gallon tank (500-mile range).',
+            'additional_gallons_purchased': additional_gallons,
+            'additional_fuel_cost_usd': additional_cost,
+            'total_gallons_consumed': total_gallons,
+            'total_estimated_fuel_cost_usd': additional_cost,
+        },
     }
-

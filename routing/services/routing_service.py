@@ -1,8 +1,10 @@
+import hashlib
 import logging
 from typing import Any, Dict, Tuple
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +37,11 @@ def resolve_us_location(location: str, timeout: int = 10) -> Tuple[float, float]
     if parsed is not None:
         return parsed
 
+    cache_key = 'geo_' + hashlib.md5(location.strip().lower().encode('utf-8')).hexdigest()
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     params = {
         'q': location,
         'countrycodes': 'us',
@@ -50,7 +57,9 @@ def resolve_us_location(location: str, timeout: int = 10) -> Tuple[float, float]
         results = resp.json()
         if not results:
             raise RoutingError(f'Location not found within the USA: "{location}"')
-        return float(results[0]['lat']), float(results[0]['lon'])
+        coords = (float(results[0]['lat']), float(results[0]['lon']))
+        cache.set(cache_key, coords, timeout=86400)
+        return coords
     except requests.RequestException as exc:
         logger.error('Geocode error for "%s": %s', location, exc)
         raise RoutingError(f'Failed to geocode location "{location}": {exc}') from exc

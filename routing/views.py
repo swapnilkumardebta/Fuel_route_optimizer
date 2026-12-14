@@ -51,6 +51,8 @@ class OptimizeRouteView(APIView):
         response_payload = {
             'start': start,
             'destination': destination,
+            'start_coords': route['start_coords'],
+            'destination_coords': route['destination_coords'],
             'total_distance_miles': route['distance_miles'],
             'estimated_duration_minutes': route['duration_minutes'],
             'vehicle_specifications': {
@@ -59,8 +61,11 @@ class OptimizeRouteView(APIView):
                 'tank_capacity_gallons': TANK_CAPACITY_GALLONS,
             },
             'fuel_stops': optimization['fuel_stops'],
+            'corridor_stations': optimization['corridor_stations'],
             'total_gallons_consumed': optimization['total_gallons_consumed'],
+            'additional_gallons_purchased': optimization['additional_gallons_purchased'],
             'total_estimated_fuel_cost_usd': optimization['total_estimated_fuel_cost_usd'],
+            'cost_breakdown': optimization['cost_breakdown'],
             'route_geometry': route['geometry'],
         }
 
